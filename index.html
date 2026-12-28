@@ -1753,53 +1753,6 @@ html[data-capture] *:after {
     align-items: start;
   }
 }
-
-/* Step pictures made from the ingredients a step names */
-.stepFood {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: center;
-  gap: 14px 22px;
-  padding: 22px 16px;
-  border-radius: var(--radius);
-  background: var(--card);
-}
-.stepFood.cover {
-  min-height: 240px;
-  height: auto;
-}
-.stepFood span {
-  display: grid;
-  justify-items: center;
-  gap: 8px;
-  width: 88px;
-  text-align: center;
-}
-.stepFood svg {
-  width: 72px;
-  height: 72px;
-}
-.instruction .stepFood.banner {
-  height: auto;
-  min-height: 0;
-  aspect-ratio: auto;
-  margin: 0;
-  justify-content: flex-start;
-  gap: 8px 14px;
-  padding: 0 0 12px;
-  background: none;
-}
-.stepFood.banner span {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  width: auto;
-}
-.stepFood.banner svg {
-  width: 28px;
-  height: 28px;
-}
 </style>
   <div id="root"></div>
   <script>
@@ -3411,51 +3364,11 @@ const photo = (n, cls = "") =>
   typeof n === "string"
     ? `<div aria-hidden="true" class="photo art ${cls}">${foodIcon(n)}</div>`
     : `<div aria-hidden="true" class="photo ${cls}"><i style="background-position:${(n % 3) * 50}% ${Math.floor(n / 3) * 50}%"></i></div>`;
-// Words that describe an ingredient but do not identify it.
-const vague = new Set(
-  "baby black brown canned cooked dried dry extra eat fillet firm fresh frozen green ground hearts lean leaves meat plain powder raw ready reduced red sauce seeds shelled small smoked sodium stew sweet unsweetened water white whole with yellow".split(" "),
-);
-const wordStem = (w) => w.replace(/(oes|ies|es|s)$/, (x) => ({ oes: "o", ies: "y" })[x] || (x === "es" ? "e" : ""));
-// Ingredients a step names. Full names win, so "green onions" never also shows red onion.
-function stepItems(r, text) {
-  const words = (t) => fold(t).split(" ").map(wordStem).filter(Boolean);
-  let left = " " + words(text).join(" ") + " ";
-  const found = new Set(),
-    keys = Object.keys(r.items).sort((a, b) => C.products[b][0].length - C.products[a][0].length);
-  for (const k of keys) {
-    const name = " " + words(C.products[k][0]).join(" ") + " ";
-    if (left.includes(name)) {
-      found.add(k);
-      left = left.replaceAll(name, " | ");
-    }
-  }
-  for (const k of keys)
-    if (words(C.products[k][0]).some((w) => !vague.has(w) && w.length > 2 && left.includes(" " + w + " ")))
-      found.add(k);
-  return Object.keys(r.items).filter((k) => found.has(k));
-}
-// Main ingredients first. Oil, salt and pepper appear only when little else is named.
-function stepShown(r, steps, i) {
-  const main = Object.keys(r.items).filter((k) => C.products[k][1] !== 5);
-  let named = stepItems(r, steps[i]);
-  // A step such as "Cover and simmer" shows what is in the dish so far.
-  if (!named.length) {
-    const soFar = new Set(steps.slice(0, i).flatMap((x) => stepItems(r, x)));
-    named = main.filter((k) => soFar.has(k));
-  }
-  if (!named.length) named = main;
-  const basic = (k) => ["oil", "salt", "pepper"].includes(k),
-    food = named.filter((k) => !basic(k)).sort((a, b) => main.includes(b) - main.includes(a));
-  return [...food, ...named.filter(basic).slice(0, Math.max(0, 2 - food.length))].slice(0, 6);
-}
-// A photo appears only where it shows that step. Every other step shows the food it uses.
+// A photo appears only where it shows that step. Other steps show no picture.
 function stepPicture(r, steps, i, cls) {
   const listed = Array.isArray(r.stepPhotos) ? r.stepPhotos : r.stepPhotos?.[method],
     shot = listed?.[i] ?? (i === steps.length - 1 && typeof r.photo === "number" ? r.photo : null);
-  if (shot != null) return photo(shot, cls);
-  return `<div class="stepFood ${cls}">${stepShown(r, steps, i)
-    .map((k) => `<span>${foodIcon(C.products[k][0])}<small>${esc(C.products[k][0])}</small></span>`)
-    .join("")}</div>`;
+  return shot == null ? "" : photo(shot, cls);
 }
 const untested = "These steps have not been tested by a cook. Check labels and make sure food is cooked through.";
 const button = (action, content, cls = "", extra = "") =>
