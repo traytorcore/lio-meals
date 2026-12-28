@@ -2177,8 +2177,28 @@ button.ingredient.grocery {
   margin-bottom: 12px;
 }
 
-.byline + .choice {
+.mealActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
   margin-bottom: 12px;
+}
+.mealActions > .choice {
+  flex: 1 1 150px;
+}
+/* Turning a meal down */
+.hiddenNote {
+  gap: 12px;
+}
+.dislikedNote {
+  display: grid;
+  gap: 8px;
+}
+.dislikes .row {
+  gap: 12px;
+}
+.dislikes small {
+  display: block;
 }
 </style>
   <div id="root"></div>
@@ -2314,6 +2334,40 @@ function createEngine(c) {
   function canCook(s, method) {
     return method.split(" & ").every((m) => m === "No cook" || s.equipment.includes(m));
   }
+  // What can be wrong with a meal he turns down. Each answer also describes the meals like it.
+  const dishes = [
+    ["Curries", /\bcurry\b/], ["Soups", /\bsoup\b/], ["Stews", /\bstew\b/], ["Salads", /\b(salad|slaw)\b/],
+    ["Bowls", /\bbowls?\b/], ["Tacos", /\btacos?\b/], ["Wraps", /\bwraps?\b/], ["Noodle dishes", /\bnoodles?\b/],
+    ["Pasta dishes", /\b(pasta|penne|spaghetti|macaroni|fettuccine|orzo|lasagne?a?)\b/], ["Chili", /\bchili$/],
+    ["Skillet meals", /\bskillet\b/], ["Stuffed dishes", /\bstuffed\b/], ["Toasts", /\btoasts?\b/], ["Pies", /\bpie\b/],
+  ];
+  const shopped = (r) => Object.keys(r.items).filter((id) => c.products[id][1] !== 5);
+  function likeness(r) {
+    const out = [],
+      seen = new Set();
+    const food = (id) => (c.foods || []).find(([, ids]) => ids.includes(id));
+    // Named foods come first, then fresh ingredients. Cupboard staples are not why a meal is turned down.
+    for (const id of [...shopped(r).filter(food), ...shopped(r).filter((id) => !food(id) && c.products[id][1] < 4)]) {
+      const [label, ids] = food(id) || [c.products[id][0], [id]];
+      if (!seen.has(label) && seen.size < 6) out.push({ type: "food", label, ids });
+      seen.add(label);
+    }
+    for (const [label, test] of dishes) if (test.test(r.title.toLowerCase())) out.push({ type: "dish", label, value: label });
+    if (r.cuisine) out.push({ type: "cuisine", label: r.cuisine + " food", value: r.cuisine });
+    if (r.minutes > 30) out.push({ type: "time", label: "Takes " + r.minutes + " minutes or more", value: r.minutes });
+    if (shopped(r).length >= 7) out.push({ type: "count", label: shopped(r).length + " or more ingredients", value: shopped(r).length });
+    return out;
+  }
+  const alike = {
+    food: (w, r) => w.ids.some((id) => r.items[id]),
+    dish: (w, r) => !!dishes.find(([label]) => label === w.value)?.[1].test(r.title.toLowerCase()),
+    cuisine: (w, r) => r.cuisine === w.value,
+    time: (w, r) => r.minutes >= w.value,
+    count: (w, r) => shopped(r).length >= w.value,
+  };
+  function turnedDown(s, r) {
+    return !!s.disliked?.some((d) => d.id === r.id || d.why.some((w) => alike[w.type]?.(w, r)));
+  }
   // Check recipe ingredients before pricing. Review-only drafts never imply certification.
   function conflicts(s, r) {
     const ids = Object.keys(r.items),
@@ -2343,6 +2397,7 @@ function createEngine(c) {
     }
     for (const a of s.allergies) if (r.contains.includes(a) || has(a)) add("allergies", a);
     for (const x of s.dislikes) if (has(x)) add("dislikes", x);
+    if (turnedDown(s, r)) add("disliked", "Meals you turned down");
     const modes = Object.keys(r.methods);
     if (!modes.some((m) => canCook(s, m)))
       add("equipment", modes.join(" or "));
@@ -2427,6 +2482,7 @@ function createEngine(c) {
     old.loves ??= [];
     old.explore ??= "mix";
     old.have ??= [];
+    old.disliked ??= [];
     return old;
   }
   function prepDay(s, d) {
@@ -2863,6 +2919,8 @@ function createEngine(c) {
     price,
     candidates,
     conflicts,
+    likeness,
+    turnedDown,
     reviewRules,
     blockers,
     generate,
@@ -3404,6 +3462,7 @@ function library() {
   return C.recipes
     .filter(
       (r) =>
+        (page === "saved" || !E.turnedDown(s, r)) &&
         (page === "saved" ? s.saved.includes(r.id) : (!libraryCuisine || r.cuisine === libraryCuisine) &&
           (!libraryTag || (libraryTag === "Breakfast" ? r.breakfast : r.tags.includes(libraryTag)))) &&
         describes(r, words),
@@ -3522,7 +3581,84 @@ function replaceSheet() {
   const short = list.some((x) => x.miss)
     ? "<p>Not enough meals fit every answer, so some are the closest match.</p>"
     : "";
-  return `<p role="status">Tap one to replace ${esc(now.title)}.</p>${short}<div class="ideas">${cards}</div><div class="row">${button("askAgain", "Change answers", "text")}${more ? button("moreIdeas", "Show 3 others", "text") : ""}</div>`;
+  return `${hidden ? `<div class="row hiddenNote"><small>${hidden === 1 ? "Hidden. You won't be offered it again." : hidden + " meals like it are hidden."}</small>${button("restore:" + (s.disliked.length - 1), "Undo", "text")}</div>` : ""}<p role="status">Tap one to replace ${esc(now.title)}.</p>${short}<div class="ideas">${cards}</div><div class="row">${button("askAgain", "Change answers", "text")}${more ? button("moreIdeas", "Show 3 others", "text") : ""}</div>`;
+}
+// Turning a meal down. The reasons also rule out the meals that share them.
+let why = [],
+  hidden = 0;
+const turnedEntry = (r) => ({ id: r.id, title: r.title, why: E.likeness(r).filter((_, i) => why.includes(i)) });
+// Meals he could still be offered that this answer would take away.
+function wouldHide(r) {
+  const trial = { ...s, disliked: [turnedEntry(r)] },
+    pool = E.candidates(s);
+  return { count: pool.filter((x) => E.turnedDown(trial, x)).length, left: pool.filter((x) => !E.turnedDown(trial, x)).length };
+}
+function dislikeSheet() {
+  const r = current(),
+    { count, left } = wouldHide(r);
+  const chips = E.likeness(r)
+    .map((w, i) =>
+      button(
+        "why:" + i,
+        "<span>" + esc(w.label) + "</span>" + (why.includes(i) ? icon("check", 15) : ""),
+        "choice " + (why.includes(i) ? "picked" : ""),
+        'aria-pressed="' + why.includes(i) + '"',
+      ),
+    )
+    .join("");
+  return `<p>What put you off ${esc(r.title)}? Pick any that apply, or none to hide only this meal.</p><div class="chips">${chips}</div>${left < 20 ? `<p role="status">${left ? "Only " + left + " meals would be left to choose from." : "No meals would be left. Untick something."}</p>` : ""}${primary("turnDown", why.length && count > 1 ? "Hide " + count.toLocaleString() + " meals" : "Hide this meal", !left)}`;
+}
+function turnDown() {
+  const r = current();
+  hidden = why.length ? Math.max(1, wouldHide(r).count) : 1;
+  s.disliked.push(turnedEntry(r));
+  s.saved = s.saved.filter((id) => id !== r.id);
+  // A planned meal goes straight to three replacements. A library meal only needs a word back.
+  if (!chosen && s.plan[day]) {
+    startReplace();
+    ideaStage = "results";
+    menu = "replace";
+  } else menu = "hidden";
+}
+function hiddenSheet() {
+  return `<p role="status">${hidden === 1 ? "That meal is hidden." : hidden + " meals like it are hidden."} Bring them back any time in Profile.</p>${primary("go:discover", "Keep browsing")}${button("restore:" + (s.disliked.length - 1), "Undo", "text wide")}`;
+}
+const stillPlanned = () => Object.keys(s.plan).map(Number).filter((k) => E.turnedDown(s, E.recipe(s.plan[k])));
+function dislikedNote() {
+  const n = stillPlanned().length;
+  return n
+    ? `<div class="card dislikedNote"><p>${n === 1 ? "1 meal this week is like one you turned down." : n + " meals this week are like ones you turned down."}</p>${button("swapDisliked", n === 1 ? "Swap it" : "Swap them", "choice wide")}</div>`
+    : "";
+}
+// Days cooked from one batch keep sharing a meal.
+function swapDisliked() {
+  const swapped = new Map();
+  for (const k of stillPlanned()) {
+    const old = E.recipe(s.plan[k]);
+    if (!swapped.has(old.id)) {
+      const used = new Set([...Object.values(s.plan), ...swapped.values()]),
+        pool = E.candidates(s),
+        fit = (x) => !!x.breakfast === !!old.breakfast;
+      const next = pool.find((x) => fit(x) && !used.has(x.id)) || pool.find(fit) || pool[0];
+      if (!next) return;
+      swapped.set(old.id, next.id);
+    }
+    s.plan[k] = swapped.get(old.id);
+    delete s.scales[k];
+    delete s.subs[k];
+    delete s.portions[k];
+    s.cooked = s.cooked.filter((i) => i !== k);
+  }
+  s.checked = s.checked.filter((x) => x.startsWith("extra"));
+}
+function dislikedCard() {
+  if (!s.disliked.length) return "";
+  return `<div class="card dislikes">${label("Meals you turned down")}${s.disliked
+    .map(
+      (d, i) =>
+        `<div class="row"><div class="grow"><b>${esc(d.title)}</b><small>${d.why.length ? "Also hiding: " + d.why.map((w) => esc(w.label)).join(", ") : "Only this meal"}</small></div>${button("restore:" + i, "Bring back", "text", 'aria-label="Bring back ' + esc(d.title) + '"')}</div>`,
+    )
+    .join("")}</div>`;
 }
 // What is already in the kitchen. Pantry items start as yours.
 const atHome = (id) =>
@@ -3763,6 +3899,7 @@ function recovery() {
     .find((x) => x.unlocked.length);
   const first = flexible?.group ?? blocks[0]?.group;
   const routes = {
+    disliked: "disliked",
     diet: "diet",
     rules: "diet",
     allergies: "diet",
@@ -3770,6 +3907,7 @@ function recovery() {
     dislikes: "dislikes",
   };
   const actions = {
+    disliked: "Review meals you turned down",
     diet: "Review dietary needs",
     dislikes: "Review skipped foods",
     kitchen: "Review equipment",
@@ -3784,7 +3922,7 @@ function recovery() {
   ${button("manual", "Add my own meals", "choice wide")}
   ${prepSummary()}
   <div class="card">${label("What ruled meals out")}
-  ${blocks.map((x) => `<div class="row">${foodIcon(x.name)}<div class="grow"><b>${esc(x.name)}</b><small>${{ equipment: "Equipment needed", dislikes: "Skipped ingredient", allergies: "Allergen excluded", diet: "Diet", rules: "Restriction" }[x.group]}</small></div><small>${x.count} ${x.count === 1 ? "recipe" : "recipes"}</small></div>`).join("")}
+  ${blocks.map((x) => `<div class="row">${foodIcon(x.name)}<div class="grow"><b>${esc(x.name)}</b><small>${{ equipment: "Equipment needed", dislikes: "Skipped ingredient", disliked: "Turned down", allergies: "Allergen excluded", diet: "Diet", rules: "Restriction" }[x.group]}</small></div><small>${x.count} ${x.count === 1 ? "recipe" : "recipes"}</small></div>`).join("")}
   <small>A recipe can appear in more than one count. Your exclusions are still in place.</small></div>
   ${links
     .slice(1)
@@ -3992,7 +4130,7 @@ function respond(a, prevIcon, was) {
     if (k === "portions") [...root.querySelectorAll(".ingredient b")].filter(inView).forEach((b, i) => play(b, [{ opacity: 0, transform: `translateY(${7 * up}px)` }, { opacity: 1, transform: "none" }], { duration: 280, delay: i * 35 }));
   }
   // The answers go away and the three ideas are dealt into the same sheet.
-  if (op === "ideas" || op === "moreIdeas") {
+  if (op === "ideas" || op === "moreIdeas" || (op === "turnDown" && menu === "replace")) {
     [...root.querySelectorAll(".idea")].forEach((card, i) => play(card, [{ opacity: 0, transform: "translateY(24px) rotate(-1.5deg)" }, { opacity: 1, transform: "none" }], { duration: 460, delay: 80 + i * 110 }));
     root.querySelector(".idea")?.focus({ preventScroll: true });
   }
@@ -4156,6 +4294,7 @@ const paths = {
   saved: "M12 21 3.8 13C-2 6 6 0 12 6c6-6 14 0 8.2 7Z",
   profile: "M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0Z",
   swap: "M3 7h17l-4-4m5 14H4l4 4",
+  dislike: "M17 14V3h4v11h-4l-5 7q-3 0-2-4l1-3H5q-2 0-2-2l2-7q.4-2 3-2h9",
   time: "M12 22a10 10 0 1 1 .1 0M12 6v6l4 2",
   share: "M5 10H3v11h18V10h-2M12 15V2m-5 5 5-5 5 5",
   theme: "M12 22a10 10 0 1 1 .1 0M12 2v20M15 5v14M18 7v10",
@@ -4366,7 +4505,7 @@ function week() {
     );
   return (
     h +
-    `<div class="split"><aside>${reviewNote()}${totals()}${progress()}${lead != null ? button("dish:" + lead, photo(E.byDay(s, lead).photo, "cover") + label("Up next · " + dayName(lead)) + "<h2>" + E.byDay(s, lead).title + "</h2>", "spot card") : ""}</aside><section><div class="calendar strip">${days.map((d, j) => button("jump:" + j, d[0] + "<b>" + dates[j] + "</b>", (day % 7 === j ? "picked " : "") + (ds.some((k) => k % 7 === j) ? "active" : ""), 'aria-label="' + d + '" ' + (ds.some((k) => k % 7 === j) ? "" : "disabled"))).join("")}</div><div class="row">${label(ds.length + " meals · " + s.people + " " + (s.people === 1 ? "person" : "people"))}${button("setup", "Edit plan", "text")}</div>${s.days.some((d) => E.prepDay(s, d) !== d) ? button("sheet:batch", icon("week", 17) + "View prep schedule", "choice wide prepLink") : ""}${mealList()}<div class="foot">${primary("go:list", icon("list") + "Grocery list · " + money(E.total(s)))}</div></section></div>`
+    `<div class="split"><aside>${reviewNote()}${totals()}${progress()}${lead != null ? button("dish:" + lead, photo(E.byDay(s, lead).photo, "cover") + label("Up next · " + dayName(lead)) + "<h2>" + E.byDay(s, lead).title + "</h2>", "spot card") : ""}</aside><section><div class="calendar strip">${days.map((d, j) => button("jump:" + j, d[0] + "<b>" + dates[j] + "</b>", (day % 7 === j ? "picked " : "") + (ds.some((k) => k % 7 === j) ? "active" : ""), 'aria-label="' + d + '" ' + (ds.some((k) => k % 7 === j) ? "" : "disabled"))).join("")}</div><div class="row">${label(ds.length + " meals · " + s.people + " " + (s.people === 1 ? "person" : "people"))}${button("setup", "Edit plan", "text")}</div>${dislikedNote()}${s.days.some((d) => E.prepDay(s, d) !== d) ? button("sheet:batch", icon("week", 17) + "View prep schedule", "choice wide prepLink") : ""}${mealList()}<div class="foot">${primary("go:list", icon("list") + "Grocery list · " + money(E.total(s)))}</div></section></div>`
   );
 }
 const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
@@ -4418,7 +4557,7 @@ function replacement(k, r) {
     !r.items[target] &&
     C.products[target][2] === C.products[k][2] &&
     !E.excluded(s, target) &&
-    !E.conflicts(s, { ...r, items: { ...r.items, [target]: 1 } }).length &&
+    !E.conflicts(s, { ...r, items: { ...r.items, [target]: 1 } }).some((x) => x.group !== "disliked") &&
     !E.reviewRules(s).length
     ? target
     : null;
@@ -4443,7 +4582,7 @@ function detail() {
         return `<div class="row ingredient">${name}${amount}${swap ? round("sheet:sub:" + k, "swap", "Swap " + C.products[id][0]) : ""}</div>`;
       })
       .join("");
-  const photoHead = `<div class="hero">${photo(r.photo, "cover")}${!chosen && s.cooked.includes(day) ? `<span class="seal">${icon("check", 16)}Cooked</span>` : ""}</div>${label(facts(r, 9))}${title(r.title)}<div class="row byline"><span>${icon("time", 17)} ${r.minutes} min</span>${chosen ? "1 serving" : count("portions", n, 1, 12)}${button("save", icon("saved", 21), s.saved.includes(r.id) ? "round liked" : "round", 'aria-label="Save recipe" aria-pressed="' + s.saved.includes(r.id) + '"')}</div>${chosen ? "" : button("sheet:replace", icon("swap", 17) + "Replace this meal", "choice wide")}${chosen || n >= 12 ? "" : changeNote("One more serving", { ...s, portions: { ...s.portions, [day]: n + 1 } })}<div class="card nutrition">${numbers(chosen ? r : E.perServing(s, day))}${E.active(
+  const photoHead = `<div class="hero">${photo(r.photo, "cover")}${!chosen && s.cooked.includes(day) ? `<span class="seal">${icon("check", 16)}Cooked</span>` : ""}</div>${label(facts(r, 9))}${title(r.title)}<div class="row byline"><span>${icon("time", 17)} ${r.minutes} min</span>${chosen ? "1 serving" : count("portions", n, 1, 12)}${button("save", icon("saved", 21), s.saved.includes(r.id) ? "round liked" : "round", 'aria-label="Save recipe" aria-pressed="' + s.saved.includes(r.id) + '"')}</div><div class="mealActions">${chosen ? "" : button("sheet:replace", icon("swap", 17) + "Replace this meal", "choice")}${E.turnedDown(s, r) ? "" : button("sheet:dislike", icon("dislike", 17) + "Not for me", "choice")}</div>${chosen || n >= 12 ? "" : changeNote("One more serving", { ...s, portions: { ...s.portions, [day]: n + 1 } })}<div class="card nutrition">${numbers(chosen ? r : E.perServing(s, day))}${E.active(
     s,
   )
     .filter((f) => !["kcal", "protein", "carbs", "fat"].includes(f.key))
@@ -4506,7 +4645,7 @@ const haveControls = () =>
     ? `<div class="marking"><p>Tap the ingredients you already have. They come off your cost for the whole week.</p>${savings()}${button("mine", "Done", "choice wide picked")}</div>`
     : button("mine", icon("check", 17) + "Mark what I already have", "choice wide");
 function profile() {
-  return `<div class="narrow">${heading("Profile", "Meal planner")}<div class="card">${label("Meal preferences")}<h2>${summary()}</h2><p>${plural(s.days.length, "day")} at home · ${plural(s.cookDays.length, "cooking day")} · ${plural(s.mealsPerDay, "meal")} a day<br>Diet: ${esc(s.diet)}</p>${primary("setup", "Edit preferences")}</div>${label("Appearance")}${chips("theme", ["system", "light", "dark"])}<p>Local demo with sample costs and nutrition. Changes stay in this browser. Never rely on these recipes for dietary or allergy decisions.</p>${button("sheet:reset", "Reset demo", "text bad")}</div>`;
+  return `<div class="narrow">${heading("Profile", "Meal planner")}<div class="card">${label("Meal preferences")}<h2>${summary()}</h2><p>${plural(s.days.length, "day")} at home · ${plural(s.cookDays.length, "cooking day")} · ${plural(s.mealsPerDay, "meal")} a day<br>Diet: ${esc(s.diet)}</p>${primary("setup", "Edit preferences")}</div>${dislikedCard()}${label("Appearance")}${chips("theme", ["system", "light", "dark"])}<p>Local demo with sample costs and nutrition. Changes stay in this browser. Never rely on these recipes for dietary or allergy decisions.</p>${button("sheet:reset", "Reset demo", "text bad")}</div>`;
 }
 function shareText() {
   return [
@@ -4577,6 +4716,14 @@ function sheet() {
   if (key === "replace") {
     t = ideaStage === "ask" ? "Replace this meal" : "Three ideas";
     b = replaceSheet();
+  }
+  if (key === "dislike") {
+    t = "Not for me";
+    b = dislikeSheet();
+  }
+  if (key === "hidden") {
+    t = "Got it";
+    b = hiddenSheet();
   }
   if (key === "assign") {
     t = "Choose a meal";
@@ -4960,6 +5107,10 @@ function act(a) {
       }
       break;
     case "revise":
+      if (k === "disliked") {
+        go("profile");
+        break;
+      }
       edit ??= structuredClone(s);
       go(k || "diet");
       break;
@@ -5035,6 +5186,7 @@ function act(a) {
     case "sheet":
       menu = a.slice(6);
       if (menu === "replace") startReplace();
+      if (menu === "dislike") why = [];
       if (k === "delivery") provider = "";
       break;
     case "close":
@@ -5058,6 +5210,20 @@ function act(a) {
       break;
     case "mine":
       marking = !marking;
+      break;
+    case "why":
+      why = why.includes(+k) ? why.filter((i) => i !== +k) : [...why, +k];
+      break;
+    case "turnDown":
+      turnDown();
+      break;
+    case "restore":
+      s.disliked.splice(+k, 1);
+      hidden = 0;
+      if (menu === "hidden") menu = "";
+      break;
+    case "swapDisliked":
+      swapDisliked();
       break;
     case "own":
       setHome(k, !atHome(k));
@@ -5234,6 +5400,16 @@ function scene(key) {
     ideaStage = "results";
     page = "recipe";
     menu = "replace";
+  }
+  if (key === "dislike") {
+    why = [0, 2];
+    page = "recipe";
+    menu = "dislike";
+  }
+  if (key === "disliked") {
+    const r = E.recipe(s.plan[0]);
+    s.disliked = [{ id: r.id, title: r.title, why: E.likeness(r).slice(0, 2) }];
+    page = "profile";
   }
   if (key === "having" || key === "having-list") {
     s.have = ["salmon", "broccoli"];
