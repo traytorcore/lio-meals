@@ -362,9 +362,11 @@ nav button[aria-current] {
   background: var(--mid);
   color: var(--ink3);
 }
-.primary:disabled:after {
-  content: "Unavailable";
-  font-size: 11px;
+.primary.danger {
+  background: var(--bad);
+}
+.primary.danger:enabled:hover {
+  background: var(--bad);
 }
 .photo {
   border-radius: 16px;
@@ -597,12 +599,6 @@ textarea {
   margin-bottom: 14px;
   resize: vertical;
 }
-.loader {
-  margin: 30px auto;
-  width: 190px;
-  aspect-ratio: 1;
-  border-radius: 50%;
-}
 .load .card {
   margin-top: 30px;
 }
@@ -702,8 +698,8 @@ textarea {
   margin: 3px 0;
 }
 .meal h3 {
-  font-size: 10px;
-  letter-spacing: 0.13em;
+  font-size: 11px;
+  letter-spacing: 0.08em;
 }
 .meal small {
   font-size: 12px;
@@ -715,8 +711,10 @@ textarea {
 .meal > svg {
   color: var(--ink3);
 }
-.featured {
-  box-shadow: inset 0 0 0 1.5px var(--accent);
+/* The whole card is marked. A ring inside a card would draw two boxes. */
+.meals:has(.featured) {
+  box-shadow: var(--depth), 0 0 0 1.5px var(--accent);
+  border-color: transparent;
 }
 .featured h3,
 .spot h3 {
@@ -907,7 +905,7 @@ body:has(.veil) {
     right: 10px;
   }
   nav button {
-    font-size: 10px;
+    letter-spacing: -0.03em;
   }
   .stats strong {
     font-size: 26px;
@@ -1090,7 +1088,7 @@ body:has(.veil) {
     grid-template-columns: minmax(320px, 0.72fr) 1.28fr;
     gap: 30px;
   }
-  .aisle .row:first-child {
+  .aisle > .row:first-child {
     min-height: 40px;
   }
   .veil {
@@ -1140,11 +1138,91 @@ body:has(.veil) {
     transform: translateY(-8px);
   }
 }
+::view-transition {
+  pointer-events: none;
+}
 ::view-transition-old(root) {
   animation: leave 0.18s var(--ease) both;
 }
 ::view-transition-new(root) {
-  animation: enter 0.32s var(--ease) both;
+  animation: enter 0.34s var(--ease) both;
+}
+[data-nav="back"]::view-transition-old(root) {
+  animation-name: leave-down;
+}
+[data-nav="back"]::view-transition-new(root) {
+  animation-name: enter-down;
+}
+/* Recipe steps turn like pages, forward and back. */
+[data-nav="later"]::view-transition-old(root),
+[data-nav="earlier"]::view-transition-new(root) {
+  --x: -34px;
+}
+[data-nav="later"]::view-transition-new(root),
+[data-nav="earlier"]::view-transition-old(root) {
+  --x: 34px;
+}
+[data-nav="later"]::view-transition-old(root),
+[data-nav="earlier"]::view-transition-old(root) {
+  animation-name: page-out;
+}
+[data-nav="later"]::view-transition-new(root),
+[data-nav="earlier"]::view-transition-new(root) {
+  animation-name: page-in;
+}
+header .logo {
+  view-transition-name: logo;
+}
+.shell:not(.special) nav {
+  view-transition-name: nav;
+}
+::view-transition-group(logo),
+::view-transition-group(nav) {
+  animation-duration: 0.38s;
+  animation-timing-function: var(--ease);
+}
+::view-transition-group(*) {
+  animation-timing-function: var(--ease);
+}
+/* The dish photo travels between its card and its recipe. */
+::view-transition-group(dish) {
+  animation-duration: 0.62s;
+  animation-timing-function: cubic-bezier(0.16, 0.84, 0.24, 1);
+  z-index: 5;
+}
+::view-transition-image-pair(dish) {
+  border-radius: var(--radius);
+  overflow: clip;
+}
+::view-transition-old(dish),
+::view-transition-new(dish) {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+@keyframes enter-down {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+}
+@keyframes leave-down {
+  to {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+}
+@keyframes page-out {
+  to {
+    opacity: 0;
+    transform: translateX(var(--x));
+  }
+}
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateX(var(--x));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   * {
@@ -1706,15 +1784,21 @@ html[data-capture] *:after {
   font-size: 14px;
   font-weight: 600;
 }
+/* Two lines of text need a card corner. Pills are for one short label. */
 .explore {
   display: grid;
   gap: 10px;
 }
 .explore .choice {
   width: 100%;
-  min-height: 60px;
+  height: auto;
+  min-height: 72px;
+  padding: 14px 16px;
+  border-radius: 16px;
   justify-content: space-between;
-  text-align: left;
+  gap: 12px;
+  text-align: start;
+  line-height: 1.35;
 }
 .explore b,
 .explore small {
@@ -1733,25 +1817,327 @@ html[data-capture] *:after {
   gap: 12px;
   margin: 12px 0;
 }
-.filters select {
+.filterPick {
   width: 100%;
-  min-height: 44px;
-  padding: 0 14px;
-  color: var(--ink);
-  background: var(--mid);
-  border: 1px solid var(--line);
-  border-radius: 14px;
-  font: inherit;
+  justify-content: space-between;
   font-size: 16px;
 }
+.filterPick svg {
+  transform: rotate(90deg);
+}
 @media (min-width: 760px) {
-  .explore {
-    grid-template-columns: repeat(3, 1fr);
-  }
   .filters {
     grid-template-columns: 260px 1fr;
     align-items: start;
   }
+}
+
+/* A click leaves no focus ring. Keyboard focus always shows one. */
+[data-input="pointer"] button:focus-visible {
+  outline: none;
+}
+.book .meal .photo {
+  width: 100%;
+  aspect-ratio: 1.7;
+}
+.grocery {
+  min-height: 48px;
+}
+.narrow h1 + h2 {
+  margin-top: 18px;
+}
+.sheet {
+  overscroll-behavior: contain;
+}
+.sheet .option {
+  padding: 0 14px;
+}
+@media (max-width: 819px) {
+  nav {
+    border-radius: 22px;
+  }
+  nav button {
+    flex: 1 1 auto;
+    border-radius: 16px;
+  }
+}
+.tabs,
+.strip,
+.mealCount {
+  position: relative;
+}
+@media (min-width: 820px) {
+  nav {
+    position: relative;
+    inset: auto;
+  }
+}
+/* The ring that slides between tabs and days */
+.glider {
+  position: absolute;
+  box-shadow: inset 0 0 0 1.45px var(--ink);
+  background: var(--raised);
+  pointer-events: none;
+}
+.calendar .glider {
+  border: 0;
+  display: block;
+}
+.arriving {
+  box-shadow: none !important;
+  background: none !important;
+}
+.mealCount .arriving {
+  color: var(--ink) !important;
+}
+/* Cooked mark on a meal card */
+.tick {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  display: grid;
+  place-items: center;
+  color: #fff6ea;
+  background: #190f0699;
+}
+.tick svg {
+  width: 30px;
+  height: 30px;
+  stroke-width: 2.6;
+}
+.meal .photo .wisps {
+  inset: auto 0 6px;
+  z-index: 2;
+}
+.meal .photo .wisps svg {
+  width: 80%;
+}
+.grocery:focus-visible,
+.prefRow:focus-visible,
+.toggle:focus-visible {
+  border-radius: 12px;
+}
+/* Cooked mark on the dish photo */
+.hero {
+  position: relative;
+}
+.seal {
+  position: absolute;
+  inset-inline-end: 14px;
+  bottom: 14px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 14px 8px 11px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--sel);
+  font-size: 14px;
+  font-weight: 650;
+  box-shadow: 0 6px 16px -4px #140c0699;
+  transform: rotate(-5deg);
+}
+/* Steam */
+.wisps {
+  position: absolute;
+  inset: auto 0 38%;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+}
+.wisps svg {
+  width: min(46%, 150px);
+  color: #fff6ea;
+  stroke-width: 4;
+  overflow: visible;
+  filter: drop-shadow(0 1px 3px #140c0680);
+}
+.wisps path {
+  opacity: 0;
+}
+.tools .choice .wisps {
+  inset: 2px 0 auto;
+}
+.tools .choice .wisps svg {
+  width: 44px;
+  fill: none;
+  stroke: var(--ink2);
+  filter: none;
+}
+/* The planning pot */
+.pot {
+  position: relative;
+  width: 200px;
+  height: 208px;
+  margin: 26px auto 22px;
+}
+.pot > * {
+  position: absolute;
+}
+.pot .vessel {
+  inset: auto 0 0;
+  width: 200px;
+}
+.pot .lid {
+  left: 0;
+  bottom: 95px;
+  width: 200px;
+}
+.pot .body,
+.dome .body {
+  fill: var(--accent);
+  stroke: none;
+}
+.pot .rim,
+.dome .rim {
+  stroke: color-mix(in srgb, var(--accent) 78%, var(--ink));
+  stroke-width: 9;
+}
+.pot .handle {
+  stroke: color-mix(in srgb, var(--accent) 78%, var(--ink));
+  stroke-width: 7;
+}
+.pot .knob,
+.dome .knob {
+  fill: color-mix(in srgb, var(--accent) 78%, var(--ink));
+  stroke: none;
+}
+.pot .shine,
+.dome .shine {
+  stroke: #ffffff66;
+  stroke-width: 7;
+}
+.pot .steam {
+  left: 40px;
+  top: 0;
+  width: 120px;
+  color: var(--ink3);
+  stroke-width: 4;
+  overflow: visible;
+}
+.pot .steam path {
+  opacity: 0.55;
+  animation: steam 2.4s ease-in-out var(--t) infinite;
+}
+.pot .steam path:nth-child(2) {
+  animation-delay: calc(var(--t) - 0.8s);
+}
+.pot .steam path:nth-child(3) {
+  animation-delay: calc(var(--t) - 1.6s);
+}
+.pot .drop {
+  bottom: 82px;
+}
+.pot .drop svg {
+  width: 50px;
+  height: 50px;
+}
+.pot .d0 {
+  left: 32px;
+}
+.pot .d1 {
+  left: 76px;
+}
+.pot .d2 {
+  left: 118px;
+}
+.pot .now {
+  animation: drop-in 0.56s var(--ease) both;
+}
+.pot:has(.now) .vessel {
+  transform-origin: bottom;
+  animation: gulp 0.36s var(--ease) 0.24s;
+}
+.pot .lid {
+  animation: lid-on 0.5s cubic-bezier(0.34, 1.3, 0.5, 1) both;
+}
+@keyframes steam {
+  0% {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  45% {
+    opacity: 0.8;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-12px);
+  }
+}
+@keyframes drop-in {
+  from {
+    opacity: 0;
+    transform: translateY(-96px) rotate(-50deg);
+  }
+  60% {
+    opacity: 1;
+    transform: translateY(16px) rotate(8deg);
+  }
+}
+@keyframes gulp {
+  40% {
+    transform: scale(1.035, 0.955);
+  }
+}
+@keyframes lid-on {
+  from {
+    opacity: 0;
+    transform: translateY(-54px) rotate(-10deg);
+  }
+}
+/* The serving dome */
+.serve {
+  position: relative;
+  width: 220px;
+  height: 188px;
+  margin: 8px auto 14px;
+}
+.plate {
+  position: absolute;
+  inset: auto 20px 0;
+  aspect-ratio: 1;
+}
+.plate .photo {
+  width: 180px;
+  height: 180px;
+  border-radius: 50%;
+  box-shadow: 0 10px 24px -8px var(--shadow);
+}
+.dome {
+  position: absolute;
+  left: 0;
+  bottom: 22px;
+  width: 220px;
+  opacity: 0;
+}
+.dome .body {
+  fill: color-mix(in srgb, var(--accent) 88%, var(--top));
+}
+.serve .wisps {
+  inset: auto 0 62%;
+}
+/* A grocery on its way to the bag */
+.flying {
+  position: fixed;
+  z-index: 9;
+  pointer-events: none;
+}
+/* Switches slide from where they were */
+@keyframes switch-on {
+  from {
+    transform: none;
+  }
+}
+@keyframes switch-off {
+  from {
+    transform: translateX(18px);
+  }
+}
+.switch.on.from-off:before {
+  animation: switch-on 0.3s var(--ease);
+}
+.switch.from-on:not(.on):before {
+  animation: switch-off 0.3s var(--ease);
 }
 </style>
   <div id="root"></div>
@@ -2647,7 +3033,7 @@ const foodIcon = (() => {
       dot(sand, 8, 9, 1.5) +
       dot(sand, 14, 12, 1.5) +
       dot(sand, 17, 7, 1),
-    "Black beans": beans(ink, "#805278"),
+    "Black beans": beans("#85596a", "#b08a9c"),
     Spaghetti: bowl(red, line(gold, "M3 10Q4 3 10 9T20 7M4 7Q10 0 14 7T21 10", 3)),
     Chickpeas:
       dot(sand, 8, 8, 6) + dot(gold, 16, 10, 6) + dot(orange, 10, 16, 6) + dot(cream, 9, 14, 2),
@@ -2655,7 +3041,12 @@ const foodIcon = (() => {
     "Olive oil": bottle(lime),
     "Sea salt": bottle(ice),
     "Black pepper": bottle(ink),
-    Garlic: onion(cream),
+    Carrot:
+      path(forest, "M14 9Q12 3 16 1Q17 5 16 8Z") +
+      path(leaf, "M15 9Q17 3 23 4Q21 9 16 10Z") +
+      path(orange, "M12 8Q18 7 17 13Q12 20 3 22Q4 13 12 8Z") +
+      line(brown, "M10 12L12 14M7 16L9 18"),
+    Garlic: onion("#e6cfa4"),
     "High protein":
       line(blue, "M3 12H21M4 9V15M20 9V15", 3) + line("#5877bd", "M7 6V18M17 6V18", 3),
     Healthy: heart,
@@ -2735,12 +3126,14 @@ const foodIcon = (() => {
     [/coffee|espresso|latte|cappuccino|cold brew|mocha|tea\b|caffeine/i, coffee],
     [/milk|cream|yogurt|kefir/i, milkBox],
     [/egg\b/i, egg],
-    [/cheese|feta|butter|tofu/i, icons.Halloumi],
+    [/tofu|tempeh/i, icons.Tofu],
+    [/cheese|feta|butter/i, icons.Halloumi],
     [/fish|salmon|tuna|cod\b|trout|sardine/i, fish],
     [/shrimp|lobster|clam|oyster|crab/i, shrimp],
     [/chicken|turkey|duck|poultry/i, icons["Chicken breast"]],
     [/pork|steak|beef|meat|lamb|bacon|sausage|ham\b/i, steak],
     [/tomato|ketchup/i, tomato],
+    [/^carrot/i, icons.Carrot],
     [/onion|garlic/i, icons.Onion],
     [/pepper|chili|jalape|spicy/i, chili],
     [/potato|yam\b/i, icons["Sweet potato"]],
@@ -2947,6 +3340,9 @@ function tastes() {
     )
     .join("")}</div>${E.tasteSet(s) ? "" : "<p>This takes effect once you pick a cuisine or food above.</p>"}`;
 }
+// Food names sit mid-sentence in lower case, but places keep their capital.
+const inline = (name) =>
+  /^(Greek|Italian|Thai|Dijon|Worcestershire|Chinese|Korean|Japanese|Mexican|Swiss|Cajun|Old Bay|Parmesan|Sichuan|Napa|Persian|Turkish|Indian|French|Kalamata|Scotch|BBQ)\b/.test(name) ? name : name.toLowerCase();
 const facts = (r, n = 2) => [r.cuisine, ...r.tags.slice(0, r.cuisine ? n : 9)].filter(Boolean).join(" · ");
 // Search text is prepared once per recipe.
 const recipeText = new Map();
@@ -2985,12 +3381,7 @@ function results() {
 }
 function libraryFilters() {
   if (!C.regions) return "";
-  return `<div class="filters"><select id="cuisine" aria-label="Cuisine"><option value="">All cuisines</option>${C.regions
-    .map(
-      ([name, list]) =>
-        `<optgroup label="${esc(name)}">${list.map((x) => `<option ${x === libraryCuisine ? "selected" : ""}>${esc(x)}</option>`).join("")}</optgroup>`,
-    )
-    .join("")}</select><div class="chips">${["Trending", "Breakfast", "Quick prep", "High protein", "Plant forward", "Low carb"]
+  return `<div class="filters">${button("sheet:cuisine", "<span>" + esc(libraryCuisine || "All cuisines") + "</span>" + icon("next", 16), "choice filterPick", 'aria-label="Cuisine: ' + esc(libraryCuisine || "All cuisines") + '" aria-haspopup="dialog"')}<div class="chips">${["Trending", "Breakfast", "Quick prep", "High protein", "Plant forward", "Low carb"]
     .map((t) =>
       button(
         "tag::" + encodeURIComponent(t),
@@ -3164,7 +3555,7 @@ function changeNote(lead, next) {
     (p) =>
       p.to +
       (p.to === 1 ? " pack of " : " packs of ") +
-      p.name.toLowerCase() +
+      inline(p.name) +
       (p.from ? " instead of " + p.from + ", for " + qty(p.over, p.unit) + " more" : ""),
   );
   return `<p class="changeNote">${cost}${extra.length ? " You would need " + extra.join("; ") + "." : ""}</p>`;
@@ -3244,7 +3635,7 @@ function recovery() {
     ...new Set([routes[first], ...blocks.map((x) => routes[x.group])].filter(Boolean)),
   ];
   return `<div class="narrow recovery">
-  ${label(summary())}${title("Your prep week", "Your selections rule out all " + C.recipes.length + " recipes before we check prices. A higher budget won’t change that.")}
+  ${label(summary())}${title("Your prep week", "Your selections rule out all " + C.recipes.length.toLocaleString() + " recipes before we check prices. A higher budget won’t change that.")}
   ${flexible ? `<div class="card">${label("Optional change")}<h2>Would you consider ${esc(flexible.name)}?</h2><p>Allowing this one ingredient would make ${flexible.unlocked.length === 1 ? "one recipe" : flexible.unlocked.length + " recipes"} available. Your other choices would stay the same.</p><small>${flexible.unlocked.slice(0, 6).map((r) => r.title).join(" · ")}${flexible.unlocked.length > 6 ? " and more" : ""}</small></div>` : ""}
   ${primary("revise:" + links[0], actions[links[0]])}
   ${button("manual", "Add my own meals", "choice wide")}
@@ -3290,6 +3681,264 @@ function noteWeek() {
     .join("")}
   <p>Custom meals are saved separately from priced recipes. Your budget and food exclusions are unchanged.</p>
   ${primary("manual", "Edit my meals")}${button("go:none", "Review conflicts", "choice wide")}${edit && Object.keys(edit.plan).length ? button("back", "Return to previous week", "text wide") : ""}</div>`;
+}
+
+</script>
+  <script>
+// Motion made for a meal planner. Every piece ends on the same picture a person sees with motion off.
+const EASE = "cubic-bezier(.2,.75,.2,1)",
+  EASE_POP = "cubic-bezier(.34,1.3,.5,1)",
+  EASE_PANEL = "cubic-bezier(.16,.84,.24,1)";
+const moving = () => !snap && !matchMedia("(prefers-reduced-motion: reduce)").matches;
+const play = (el, frames, options) =>
+  el?.animate(frames, { duration: 320, easing: EASE, fill: "backwards", ...options });
+const inView = (el) => {
+  const r = el?.getBoundingClientRect();
+  return r && r.width && r.bottom > 0 && r.top < innerHeight ? r : null;
+};
+const findAction = (a) => [...root.querySelectorAll("[data-action]")].find((el) => el.dataset.action === a);
+
+// Keyboard users see the focus ring. A tap or click does not leave one behind.
+addEventListener("pointerdown", () => (document.documentElement.dataset.input = "pointer"), true);
+addEventListener("keydown", () => (document.documentElement.dataset.input = "keys"), true);
+
+// 1. The pot. Each planning stage drops an ingredient in, then the lid goes on.
+function pot(stage) {
+  const foods = ["carrot", "tomato", "broccoli", "potato", "basil", "lemon"]
+    .filter((k) => !E.excluded(s, k))
+    .slice(0, 3);
+  const done = stage >= 3;
+  return `<div class="pot ${done ? "lidded" : ""}" aria-hidden="true" style="--t:-${Math.round(performance.now() % 2400)}ms">
+    <svg class="steam" viewBox="0 0 120 60"><path d="M36 56q-9-12 0-24t0-24"/><path d="M60 56q-9-12 0-24t0-24"/><path d="M84 56q-9-12 0-24t0-24"/></svg>
+    ${foods.map((k, i) => (i <= stage ? `<span class="drop d${i} ${i === stage ? "now" : ""}">${foodIcon(C.products[k][0])}</span>` : "")).join("")}
+    <svg class="vessel" viewBox="0 0 200 120"><path class="handle" d="M22 36H8q-4 0-4 5t4 5h14M178 36h14q4 0 4 5t-4 5h-14"/><path class="body" d="M20 22h160v62q0 28-28 28H48q-28 0-28-28z"/><path class="rim" d="M14 22h172"/><path class="shine" d="M38 40v40"/></svg>
+    ${done ? '<svg class="lid" viewBox="0 0 200 60"><path class="body" d="M18 54q4-38 82-38t82 38z"/><path class="rim" d="M12 54h176"/><circle class="knob" cx="100" cy="10" r="7"/></svg>' : ""}
+  </div>`;
+}
+// 2. The reveal. A finished week arrives under a serving dome.
+function domed(r) {
+  return `<div class="serve" aria-hidden="true"><div class="plate">${photo(r.photo)}</div><svg class="dome" viewBox="0 0 220 130"><path class="body" d="M14 112Q18 24 110 24t96 88z"/><path class="rim" d="M4 114h212"/><circle class="knob" cx="110" cy="15" r="9"/><path class="shine" d="M46 92q6-38 36-48"/></svg></div>`;
+}
+function liftDome() {
+  const dome = root.querySelector(".dome"),
+    plate = root.querySelector(".plate");
+  if (!dome || !moving()) return;
+  play(dome, [
+    { opacity: 1, transform: "none" },
+    { opacity: 1, transform: "none", offset: 0.3 },
+    { opacity: 1, transform: "translateY(-46px) rotate(-9deg)", offset: 0.75 },
+    { opacity: 0, transform: "translateY(-74px) rotate(-14deg)" },
+  ], { duration: 1050, easing: EASE_PANEL });
+  play(plate, [{ transform: "scale(.93)" }, { transform: "none" }], { duration: 620, delay: 330, easing: EASE_PANEL });
+  wisps(root.querySelector(".serve"), 560);
+}
+// Three short curls of steam, once.
+function wisps(host, delay = 0) {
+  if (!host) return;
+  const el = document.createElement("div");
+  el.className = "wisps";
+  el.setAttribute("aria-hidden", "true");
+  el.innerHTML = '<svg viewBox="0 0 120 60"><path d="M36 56q-9-12 0-24t0-24"/><path d="M60 56q-9-12 0-24t0-24"/><path d="M84 56q-9-12 0-24t0-24"/></svg>';
+  host.append(el);
+  const all = [...el.querySelectorAll("path")].map((p, i) =>
+    play(p, [
+      { opacity: 0, transform: "translateY(12px)" },
+      { opacity: 0.9, transform: "translateY(0)", offset: 0.4 },
+      { opacity: 0, transform: "translateY(-16px)" },
+    ], { duration: 1100, delay: delay + i * 120, fill: "both" }),
+  );
+  Promise.allSettled(all.map((x) => x.finished)).then(() => el.remove());
+}
+// 3. Into the bag. A collected grocery arcs to the Groceries tab, and back out when unchecked.
+function bagIt(row, from, adding) {
+  const icon = row.querySelector(".food-icon"),
+    bag = root.querySelector('nav [data-action="go:list"] svg'),
+    a = from || inView(icon),
+    b = inView(bag);
+  if (!icon || !a || !b) return;
+  const ghost = icon.cloneNode(true);
+  ghost.classList.add("flying");
+  Object.assign(ghost.style, { left: a.left + "px", top: a.top + "px", width: a.width + "px", height: a.height + "px" });
+  document.body.append(ghost);
+  const dx = b.left + b.width / 2 - a.left - a.width / 2,
+    dy = b.top + b.height / 2 - a.top - a.height / 2;
+  const path = [
+    { transform: "none", opacity: 1 },
+    { transform: `translate(${dx * 0.45}px, ${Math.min(0, dy) * 0.55 - 54 + Math.max(0, dy) * 0.25}px) scale(1.35) rotate(14deg)`, opacity: 1, offset: 0.45 },
+    { transform: `translate(${dx}px, ${dy}px) scale(.55) rotate(38deg)`, opacity: 0.2 },
+  ];
+  const flight = ghost.animate(path, { duration: 560, easing: "cubic-bezier(.45,.05,.55,.95)", direction: adding ? "normal" : "reverse", fill: "both" });
+  flight.finished.finally(() => {
+    ghost.remove();
+    if (adding && bag.isConnected)
+      play(bag, [{ transform: "none" }, { transform: "translateY(3px) scale(1.16,.88)", offset: 0.35 }, { transform: "translateY(-2px) scale(.96,1.06)", offset: 0.7 }, { transform: "none" }], { duration: 340 });
+  });
+}
+// 4. A gliding ring between tabs and days.
+const ringed = [
+  ["nav", "[aria-current]"],
+  [".tabs", ".selected"],
+  [".strip", ".picked"],
+  [".mealCount", ".selected"],
+];
+const ringSpots = () =>
+  Object.fromEntries(
+    ringed.map(([box, on]) => {
+      const el = root.querySelector(box + " " + on),
+        host = el?.closest(box);
+      return [box, el && [el.offsetLeft, el.offsetTop, host.offsetWidth, el.dataset.action]];
+    }),
+  );
+function glide(before) {
+  for (const [box, on] of ringed) {
+    const el = root.querySelector(box + " " + on),
+      old = before[box],
+      host = el?.closest(box);
+    if (!el || !old || old[3] === el.dataset.action || old[2] !== host.offsetWidth) continue;
+    const ring = document.createElement("i");
+    ring.className = "glider";
+    ring.setAttribute("aria-hidden", "true");
+    Object.assign(ring.style, { left: el.offsetLeft + "px", top: el.offsetTop + "px", width: el.offsetWidth + "px", height: el.offsetHeight + "px", borderRadius: getComputedStyle(el).borderRadius });
+    host.append(ring);
+    el.classList.add("arriving");
+    play(ring, [{ transform: `translate(${old[0] - el.offsetLeft}px, ${old[1] - el.offsetTop}px)` }, { transform: "none" }], { duration: 380 }).finished.finally(() => {
+      ring.remove();
+      el.classList.remove("arriving");
+    });
+  }
+}
+// 5. Arrivals. Meals are dealt like recipe cards, everything else settles in order.
+function arrive() {
+  const deal = (sel, frames, gap, max, options) =>
+    [...root.querySelectorAll(sel)].filter(inView).slice(0, max).forEach((el, i) => play(el, frames, { duration: 440, delay: 60 + i * gap, ...options }));
+  const rise = [{ opacity: 0, transform: "translateY(14px)" }, { opacity: 1, transform: "none" }];
+  if (page === "week") deal(".meals", [{ opacity: 0, transform: "translateY(34px) rotate(-2.2deg)" }, { opacity: 1, transform: "none" }], 70, 8, { duration: 480 });
+  else if (page === "discover" || page === "saved") deal(".book", [{ opacity: 0, transform: "translateY(26px) rotate(1.2deg)" }, { opacity: 1, transform: "none" }], 60, 9);
+  else if (page === "list") deal(".aisle, .shop aside > *", rise, 60, 9);
+  else if (page === "prefs") deal(".prefRow", rise, 45, 8);
+  else if (page === "recipe") deal(".detail .nutrition, .detail .tabs, .detail section > .card, .detail section > .row, #instructions > *", rise, 45, 8);
+  else if (steps.includes(page)) deal(".setup section .choice, .setup section .card", [{ opacity: 0, transform: "translateY(10px) scale(.97)" }, { opacity: 1, transform: "none" }], 16, 26, { duration: 320 });
+  else if (page === "try") liftDome();
+}
+// 6. Small answers to a tap, on the control that was tapped.
+function respond(a, prevIcon, was) {
+  const [op, k, x] = a.split(":"),
+    el = findAction(a);
+  if (op === "pick" && el) {
+    const on = el.getAttribute("aria-pressed") === "true",
+      food = el.querySelector(".food-icon, .tools svg") || (k === "equipment" ? el.querySelector("svg") : null),
+      out = ["allergies", "dislikes"].includes(k);
+    if (on && !out) play(food, [{ transform: "none" }, { transform: "translateY(-9px) rotate(-14deg)", offset: 0.4 }, { transform: "translateY(1px) rotate(4deg)", offset: 0.8 }, { transform: "none" }], { duration: 420 });
+    if (on && out) play(food, [{ transform: "none" }, { transform: "translateX(-4px) rotate(-12deg)" }, { transform: "translateX(4px) rotate(12deg)" }, { transform: "translateX(-2px) rotate(-5deg)" }, { transform: "none" }], { duration: 340 });
+    if (on) play(el.querySelector("svg:last-child:not(.food-icon), i svg"), [{ opacity: 0, transform: "scale(.5)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: EASE_POP });
+    if (on && a === "pick:equipment:Stove") wisps(el);
+  }
+  if ((op === "check" || op === "home") && el) {
+    const on = el.classList.contains("done");
+    if (on) play(el.querySelector("i svg"), [{ opacity: 0, transform: "scale(.4) rotate(-20deg)" }, { opacity: 1, transform: "none" }], { duration: 300, easing: EASE_POP });
+    if (op === "check") bagIt(el, prevIcon, on);
+  }
+  if (op === "save" && el) {
+    const on = el.getAttribute("aria-pressed") === "true";
+    play(el.querySelector("svg"), on ? [{ transform: "scale(.7)" }, { transform: "scale(1.28)", offset: 0.4 }, { transform: "scale(.94)", offset: 0.65 }, { transform: "none" }] : [{ transform: "scale(1.15)" }, { transform: "none" }], { duration: on ? 460 : 240 });
+  }
+  if (op === "delta") {
+    const up = +x > 0 ? 1 : -1;
+    play(el?.closest(".counter")?.querySelector("b"), [{ opacity: 0, transform: `translateY(${8 * up}px)` }, { opacity: 1, transform: "none" }], { duration: 240 });
+    // Amounts pour in down the ingredient list, so it is clear the whole recipe scaled.
+    if (k === "portions") [...root.querySelectorAll(".ingredient b")].filter(inView).forEach((b, i) => play(b, [{ opacity: 0, transform: `translateY(${7 * up}px)` }, { opacity: 1, transform: "none" }], { duration: 280, delay: i * 35 }));
+  }
+  if (op === "toggle" && k === "metric") [...root.querySelectorAll(".ingredient b")].filter(inView).forEach((b, i) => play(b, [{ opacity: 0 }, { opacity: 1 }], { duration: 240, delay: i * 30 }));
+  if (op === "toggle" && el?.querySelector(".switch")) el.querySelector(".switch").classList.add(was ? "from-on" : "from-off");
+}
+// A cooked meal goes back to its card, gets its mark, and steams once.
+function markCooked() {
+  root.querySelectorAll(".meals .tick").forEach((tick) => {
+    const card = tick.closest("[data-action]");
+    if (!E.batchKeys(s, day).includes(+card.dataset.action.slice(5)) || !inView(card)) return;
+    play(tick, [{ opacity: 0 }, { opacity: 1 }], { duration: 260, delay: 480 });
+    play(tick.firstElementChild, [{ opacity: 0, transform: "scale(1.9) rotate(-22deg)" }, { opacity: 1, transform: "scale(.9)", offset: 0.65 }, { opacity: 1, transform: "none" }], { duration: 440, delay: 480 });
+    wisps(tick.parentElement, 780);
+  });
+}
+// 7. Sheets rise from the edge they live on, and leave the same way.
+const small = () => innerWidth < 820;
+function openSheet() {
+  play(root.querySelector(".veil"), [{ opacity: 0 }, { opacity: 1 }], { duration: 240 });
+  play(root.querySelector(".sheet"), small() ? [{ transform: "translateY(100%)" }, { transform: "none" }] : [{ opacity: 0, transform: "translateY(20px) scale(.97)" }, { opacity: 1, transform: "none" }], { duration: small() ? 460 : 300, easing: EASE_PANEL });
+}
+const closesSheet = /^(close|replace:|remove$|assign:|applyOffer|reset$|offset:|cuisine:|sub:|go:|revise|pick:theme)/;
+let leaving = false,
+  opener = "";
+async function closeSheet() {
+  const veil = root.querySelector(".veil"),
+    body = root.querySelector(".sheet");
+  if (!veil) return;
+  leaving = true;
+  await Promise.allSettled([
+    veil.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 220, easing: EASE, fill: "forwards" }).finished,
+    body.animate(small() ? [{ transform: "none" }, { transform: "translateY(100%)" }] : [{ opacity: 1, transform: "none" }, { opacity: 0, transform: "translateY(14px) scale(.98)" }], { duration: 220, easing: EASE, fill: "forwards" }).finished,
+  ]);
+  leaving = false;
+}
+// 8. The dish travels. A meal photo grows into its recipe and shrinks back to its card.
+function dishPhoto(a, clicked) {
+  if (/^(dish|view):/.test(a)) return clicked?.querySelector(".photo") || null;
+  if (/^(back|cooked)$/.test(a) && page === "recipe") return root.querySelector(".hero .photo");
+  return null;
+}
+function dishTarget() {
+  if (page === "recipe") return root.querySelector(".hero .photo");
+  const own = chosen ? "view:" + chosen : "dish:" + day;
+  return [...root.querySelectorAll("[data-action]")].filter((el) => el.dataset.action === own).map((el) => el.querySelector(".photo")).find((el) => inView(el));
+}
+const travels = /^(go:|back|setup|pref|continue|dish:|view:|guide|next|previous|replace:|remove$|assign:|revise|applyOffer|acceptDraft|cooked$)/;
+const nameMeals = (on) =>
+  root.querySelectorAll(".meals").forEach((el) => (el.style.viewTransitionName = on ? "meal-" + el.id : ""));
+
+async function perform(a, clicked) {
+  if (leaving) return;
+  const prev = page,
+    old = menu,
+    live = moving(),
+    spots = live && ringSpots(),
+    iconAt = live && inView(clicked?.querySelector(".food-icon")),
+    was = clicked?.getAttribute("aria-checked") === "true";
+  if (a.startsWith("sheet:") && !old) opener = a;
+  if (live && old && closesSheet.test(a)) await closeSheet();
+  const finish = () => {
+    if (menu && !old && live) openSheet();
+    if (old && !menu && prev === page) findAction(opener)?.focus({ preventScroll: true });
+    if (prev === page && old === menu && !filter) findAction(a)?.focus({ preventScroll: true });
+    if (!live) return;
+    glide(spots);
+    if (a === "cooked") markCooked();
+    else if (prev !== page) arrive();
+    else respond(a, iconAt, was);
+    if (prev === page && a.startsWith("tab:")) root.querySelectorAll("#instructions > *, .ingredient").forEach((el, i) => i < 10 && inView(el) && play(el, [{ opacity: 0, transform: "translateY(10px)" }, { opacity: 1, transform: "none" }], { delay: i * 35 }));
+  };
+  if (!live || !document.startViewTransition || !travels.test(a)) {
+    act(a);
+    finish();
+    return;
+  }
+  const source = dishPhoto(a, clicked),
+    shuffle = /^(replace:|remove$|assign:)/.test(a);
+  if (source && inView(source)) source.style.viewTransitionName = "dish";
+  if (shuffle) nameMeals(true);
+  const change = document.startViewTransition(() => {
+    act(a);
+    document.documentElement.dataset.nav = a === "previous" ? "earlier" : a === "next" && page === "guide" ? "later" : a === "back" || a === "prefsCancel" ? "back" : "on";
+    const target = source && dishTarget();
+    if (target) target.style.viewTransitionName = "dish";
+    if (shuffle) nameMeals(true);
+    finish();
+  });
+  change.ready.catch(() => {});
+  change.finished.catch(() => {}).finally(() => {
+    root.querySelectorAll(".photo").forEach((el) => (el.style.viewTransitionName = ""));
+    nameMeals(false);
+  });
 }
 
 </script>
@@ -3488,11 +4137,11 @@ function setup() {
     false,
     false,
   ][i];
-  return `<div class="setup ${i === 3 ? "nutritionSetup" : ""}"><aside>${photo([4, 2, 0, 1, 6, 3, 8, 5][i], "cover")}${label("Meal planner")}<h2>${i ? summary() : "Shopping & meal assistant"}</h2>${i === 3 ? prepSummary() : ""}</aside><section>${prefsMode ? "" : `<div class="progress"><small>Step ${i + 1} of ${steps.length}</small>${steps.map((x, j) => `<i class="${j <= i ? "filled" : ""}"></i>`).join("")}</div>`}${title(h, n)}${inner}<div class="foot">${primary("continue", prefsMode ? "Done" : i === steps.length - 1 ? "Create my plan" : "Continue " + icon("next", 17), off)}</div></section></div>`;
+  return `<div class="setup ${i === 3 ? "nutritionSetup" : ""}"><aside>${photo([4, 2, 0, 1, 6, 3, 8, 5][i], "cover")}${label("Meal planner")}<h2>${i ? summary() : "Shopping & meal assistant"}</h2>${i === 3 ? prepSummary() : ""}</aside><section>${prefsMode ? "" : `<div class="progress"><small>Step ${i + 1} of ${steps.length}</small>${steps.map((x, j) => `<i class="${j <= i ? "filled" : ""}"></i>`).join("")}</div>`}${title(h, n)}${inner}<div class="foot">${primary("continue", off && [0, 2, 4].includes(i) ? ["Choose a store", "", "Choose your days", "", "Choose an appliance"][i] : prefsMode ? "Done" : i === steps.length - 1 ? "Create my plan" : "Continue " + icon("next", 17), off)}</div></section></div>`;
 }
 function loading() {
   let i = phases.indexOf(page);
-  return `<section class="narrow center load">${photo(6, "loader")}${label("Your sample week")}${title("Planning meal")}<div class="card">${["Matching your preferences", "Estimating costs for " + s.store, "Checking the $" + s.budget + " budget", "Building your grocery list"].map((t, j) => `<div class="row ${i === j ? "current" : ""}">${t}${i > j ? icon("check") : i === j ? '<i class="pulse"></i>' : ""}</div>`).join("")}</div></section>`;
+  return `<section class="narrow center load">${pot(i)}${label("Your sample week")}${title("Planning your meals")}<div class="card">${["Matching your preferences", "Estimating costs for " + s.store, "Checking the $" + s.budget + " budget", "Building your grocery list"].map((t, j) => `<div class="row ${i === j ? "current" : ""}">${t}${i > j ? icon("check") : i === j ? '<i class="pulse"></i>' : ""}</div>`).join("")}</div></section>`;
 }
 const prefsReady = () => s.store && s.days.length && s.cookDays.length && s.equipment.length;
 function prefsView() {
@@ -3515,7 +4164,7 @@ function prefsView() {
     row("Dietary needs", "diet", "Diet: " + esc(s.diet), "Restrictions: " + list(s.rules, "None"), "Allergens to exclude: " + list(s.allergies, "None")),
     row("Favorites", "tastes", "Cuisines: " + list(s.cuisines, "Any"), "Foods: " + list(s.loves, "Any"), ...(E.tasteSet(s) ? [exploreText[s.explore][0]] : [])),
     row("Foods to skip", "dislikes", list(s.dislikes, "None")),
-  ].join("")}</div><div class="foot">${button("prefsCancel", "Cancel", "prefCancel")}${primary("prefsDone", "Save changes", !prefsReady())}</div></div>`;
+  ].join("")}</div><div class="foot">${button("prefsCancel", "Cancel", "prefCancel")}${primary("prefsDone", prefsReady() ? "Save changes" : "Finish your choices", !prefsReady())}</div></div>`;
 }
 const heading = (t, sub, action = "") =>
   `<div class="row heading"><div>${label(sub)}${title(t)}</div>${action}</div>`;
@@ -3524,7 +4173,7 @@ function meal(r, d, featured = false) {
     done = s.cooked.includes(d);
   return button(
     d == null ? "view:" + r.id : "dish:" + d,
-    `${photo(r.photo)}<div class="grow">${label(d == null ? facts(r) : dayName(d) + (r.cuisine ? " · " + r.cuisine : "") + (E.tasteSet(s) && !E.familiar(s, r) ? " · Something new" : "") + (done ? " · Cooked" : featured ? " · Up next" : ""))}<h2>${r.title}</h2><small>${r.minutes} min · ${n ? "Serves " + n + " · " : ""}${money(Math.round(E.price(r, d == null ? {} : s.subs[d]) * (d == null ? 1 : E.scale(s, d))))} per person</small></div>${icon("next", 17)}`,
+    `${done ? photo(r.photo).replace(/<\/div>$/, `<span class="tick">${icon("check", 24)}</span></div>`) : photo(r.photo)}<div class="grow">${label(d == null ? facts(r) : dayName(d) + (r.cuisine ? " · " + r.cuisine : "") + (E.tasteSet(s) && !E.familiar(s, r) ? " · Something new" : "") + (done ? " · Cooked" : featured ? " · Up next" : ""))}<h2>${r.title}</h2><small>${r.minutes} min · ${n ? "Serves " + n + " · " : ""}${money(Math.round(E.price(r, d == null ? {} : s.subs[d]) * (d == null ? 1 : E.scale(s, d))))} per person</small></div>${icon("next", 17)}`,
     "meal " + (featured ? "featured" : ""),
   );
 }
@@ -3563,8 +4212,9 @@ function week() {
     `<div class="split"><aside>${reviewNote()}${totals()}${progress()}${lead != null ? button("dish:" + lead, photo(E.byDay(s, lead).photo, "cover") + label("Up next · " + dayName(lead)) + "<h2>" + E.byDay(s, lead).title + "</h2>", "spot card") : ""}</aside><section><div class="calendar strip">${days.map((d, j) => button("jump:" + j, d[0] + "<b>" + dates[j] + "</b>", (day % 7 === j ? "picked " : "") + (ds.some((k) => k % 7 === j) ? "active" : ""), 'aria-label="' + d + '" ' + (ds.some((k) => k % 7 === j) ? "" : "disabled"))).join("")}</div><div class="row">${label(ds.length + " meals · " + s.people + " " + (s.people === 1 ? "person" : "people"))}${button("setup", "Edit plan", "text")}</div>${s.days.some((d) => E.prepDay(s, d) !== d) ? button("sheet:batch", icon("week", 17) + "View prep schedule", "choice wide prepLink") : ""}${mealList()}<div class="foot">${primary("go:list", icon("list") + "Grocery list · " + money(E.total(s)))}</div></section></div>`
   );
 }
-const empty = (h, n, t, a) =>
-  `<div class="card narrow center"><h2>${h}</h2><p>${n}</p>${primary(a, t)}</div>`;
+const plural = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+const empty = (h, n, t, a, top = "") =>
+  `<div class="card narrow center">${top}<h2>${h}</h2><p>${n}</p>${primary(a, t)}</div>`;
 function browse() {
   const rs = library();
   return (
@@ -3586,7 +4236,7 @@ const qty = (n, u) => {
     n /= u === "g" ? 28.3495 : 29.5735;
     unit = u === "g" ? "oz" : "fl oz";
   }
-  return +n.toFixed(2) + (unit === "each" ? "" : " " + unit);
+  return +n.toFixed(2) + (unit === "each" ? "" : " " + (unit === "clove" && n > 1 ? "cloves" : unit));
 };
 const current = () => (chosen ? E.recipe(chosen) : E.byDay(s, day));
 const methods = (r) =>
@@ -3624,7 +4274,7 @@ function detail() {
         return `<div class="row ingredient">${foodIcon(C.products[id][0])}<div class="grow">${C.products[id][0]}${id !== k ? "<small> · Swapped</small>" : ""}</div><b>${qty(batchN * (chosen ? 1 : E.scale(s, day)) * r.items[k], unit)}</b>${swap ? round("sheet:sub:" + k, "swap", "Swap " + C.products[id][0]) : ""}</div>`;
       })
       .join("");
-  const photoHead = `<div class="hero">${photo(r.photo, "cover")}</div>${label(facts(r, 9))}${title(r.title)}<div class="row byline"><span>${icon("time", 17)} ${r.minutes} min</span>${chosen ? "1 serving" : count("portions", n, 1, 12)}${button("save", icon("saved", 21), s.saved.includes(r.id) ? "round liked" : "round", 'aria-label="Save recipe" aria-pressed="' + s.saved.includes(r.id) + '"')}</div>${chosen || n >= 12 ? "" : changeNote("One more serving", { ...s, portions: { ...s.portions, [day]: n + 1 } })}<div class="card nutrition">${numbers(chosen ? r : E.perServing(s, day))}${E.active(
+  const photoHead = `<div class="hero">${photo(r.photo, "cover")}${!chosen && s.cooked.includes(day) ? `<span class="seal">${icon("check", 16)}Cooked</span>` : ""}</div>${label(facts(r, 9))}${title(r.title)}<div class="row byline"><span>${icon("time", 17)} ${r.minutes} min</span>${chosen ? "1 serving" : count("portions", n, 1, 12)}${button("save", icon("saved", 21), s.saved.includes(r.id) ? "round liked" : "round", 'aria-label="Save recipe" aria-pressed="' + s.saved.includes(r.id) + '"')}</div>${chosen || n >= 12 ? "" : changeNote("One more serving", { ...s, portions: { ...s.portions, [day]: n + 1 } })}<div class="card nutrition">${numbers(chosen ? r : E.perServing(s, day))}${E.active(
     s,
   )
     .filter((f) => !["kcal", "protein", "carbs", "fat"].includes(f.key))
@@ -3649,7 +4299,7 @@ function detail() {
 function guide() {
   const r = current(),
     st = r.methods[method];
-  return `<div class="narrow">${label(r.title)}${title("Step " + (step + 1) + " of " + st.length)}${stepPicture(r, st, step, "cover")}<h2>${st[step]}</h2><p>${r.safety || untested}</p><div class="row">${step ? round("previous", "back", "Previous step") : ""}${primary("next", step === st.length - 1 ? "Finish" : "Next step")}</div></div>`;
+  return `<div class="narrow">${label(r.title)}<div class="progress" aria-hidden="true">${st.map((x, j) => `<i class="${j <= step ? "filled" : ""}"></i>`).join("")}</div>${title("Step " + (step + 1) + " of " + st.length)}${stepPicture(r, st, step, "cover")}<h2>${st[step]}</h2><p>${r.safety || untested}</p><div class="row">${step ? round("previous", "back", "Previous step") : ""}${primary("next", step === st.length - 1 ? "Finish" : "Next step")}</div></div>`;
 }
 function shopping() {
   const ls = E.lines(s),
@@ -3679,11 +4329,11 @@ function shopping() {
       })
       .join(
         "",
-      )}<div id="extras" class="aisle">${label("Add your own")}<div class="card">${s.extras.map((l) => `<div class="row">${line(l)}${round("delete:" + l.id, "close", "Remove item")}</div>`).join("")}<form id="extra"><input aria-label="New item" maxlength="60" placeholder="Add an item" required><button aria-label="Add item" class="round">${icon("plus")}</button></form></div></div></div><div class="foot">${primary("sheet:delivery", icon("shop") + "Delivery options", !all || done === all)}</div></section></div>`
+      )}<div id="extras" class="aisle">${label("Add your own")}<div class="card">${s.extras.map((l) => `<div class="row">${line(l)}${round("delete:" + l.id, "close", "Remove item")}</div>`).join("")}<form id="extra"><input aria-label="New item" maxlength="60" placeholder="Add an item" required><button aria-label="Add item" class="round">${icon("plus")}</button></form></div></div></div><div class="foot">${primary("sheet:delivery", !all || done === all ? "Nothing left to buy" : icon("shop") + "Delivery options", !all || done === all)}</div></section></div>`
   );
 }
 function profile() {
-  return `<div class="narrow">${heading("Profile", "Meal planner")}<div class="card">${label("Meal preferences")}<h2>${summary()}</h2><p>${s.days.length} days at home · ${s.cookDays.length} cooking days · ${s.mealsPerDay} meals a day · ${s.diet}</p>${primary("setup", "Edit preferences")}</div>${label("Appearance")}${chips("theme", ["system", "light", "dark"])}<p>Local demo with sample costs and nutrition. Changes stay in this browser. Never rely on these recipes for dietary or allergy decisions.</p>${button("sheet:reset", "Reset demo", "text bad")}</div>`;
+  return `<div class="narrow">${heading("Profile", "Meal planner")}<div class="card">${label("Meal preferences")}<h2>${summary()}</h2><p>${plural(s.days.length, "day")} at home · ${plural(s.cookDays.length, "cooking day")} · ${plural(s.mealsPerDay, "meal")} a day<br>Diet: ${esc(s.diet)}</p>${primary("setup", "Edit preferences")}</div>${label("Appearance")}${chips("theme", ["system", "light", "dark"])}<p>Local demo with sample costs and nutrition. Changes stay in this browser. Never rely on these recipes for dietary or allergy decisions.</p>${button("sheet:reset", "Reset demo", "text bad")}</div>`;
 }
 function shareText() {
   return [
@@ -3715,6 +4365,12 @@ function sheet() {
       .map((w, i) => button("offset:" + i, w + (i ? " · Empty" : " · Sample"), "row wide"))
       .join("");
   }
+  if (key === "cuisine") {
+    t = "Choose a cuisine";
+    const choice = (x, name) =>
+      button("cuisine::" + encodeURIComponent(x), "<span>" + esc(name) + "</span>" + (libraryCuisine === x ? icon("check", 15) : ""), "choice option " + (libraryCuisine === x ? "picked" : ""), 'aria-pressed="' + (libraryCuisine === x) + '"');
+    b = `<div class="chips">${choice("", "All cuisines")}</div>` + C.regions.map(([name, list]) => label(esc(name)) + `<div class="chips">${list.map((x) => choice(x, x)).join("")}</div>`).join("");
+  }
   if (key === "pricing") {
     t = "How prices work";
     b =
@@ -3726,13 +4382,13 @@ function sheet() {
       "<p>The grocery list will update for " +
       dayName(day) +
       ".</p>" +
-      primary("remove", "Remove meal");
+      button("remove", "Remove meal", "primary danger");
   }
   if (key === "reset") {
     t = "Reset this demo?";
     b =
       "<p>This clears your local choices, saved meals and shopping progress.</p>" +
-      primary("reset", "Reset demo");
+      button("reset", "Reset demo", "primary danger");
   }
   if (key === "sub") {
     let to = s.subs[day]?.[id] ? id : replacement(id, current());
@@ -3743,7 +4399,7 @@ function sheet() {
         ...s,
         subs: { ...s.subs, [day]: { ...s.subs[day], [id]: to } },
       }) +
-      primary("sub:" + id + ":" + to, "Use " + C.products[to][0]);
+      primary("sub:" + id + ":" + to, "Use " + inline(C.products[to][0]));
   }
   if (key === "replace") {
     t = "Swap meal";
@@ -3899,6 +4555,7 @@ function render() {
               : "Preview your plan with sample prices. No payment details needed.",
             "See my week",
             "go:week",
+            planDays().length ? domed(E.byDay(s, planDays()[0])) : "",
           )
         : page === "week"
           ? week()
@@ -3944,6 +4601,7 @@ function render() {
       if (i < 3) go(phases[i + 1]);
       else buildWeek();
       render();
+      if (moving() && !phases.includes(page)) arrive();
     }, 750);
   if (!edit) persist();
   if (!snap && !matchMedia("(prefers-reduced-motion: reduce)").matches && render.last !== page) {
@@ -3998,13 +4656,6 @@ root.oninput = (e) => {
     if (!edit) persist();
   }
 };
-root.onchange = (e) => {
-  if (e.target.id !== "cuisine") return;
-  libraryCuisine = e.target.value;
-  libraryShow = 24;
-  render();
-  document.getElementById("cuisine").focus({ preventScroll: true });
-};
 root.onsubmit = (e) => {
   e.preventDefault();
   let name = e.target.querySelector("input").value.trim();
@@ -4046,6 +4697,11 @@ function act(a) {
       }
       break;
     }
+    case "cuisine":
+      libraryCuisine = v;
+      libraryShow = 24;
+      menu = "";
+      break;
     case "skipCustom":
       if (filter.trim()) {
         s.dislikes.push(filter.trim());
@@ -4281,25 +4937,7 @@ root.onclick = (e) => {
   const b = e.target.closest("[data-action]");
   if (e.target.classList.contains("veil")) act("close");
   else if (b && !b.disabled) {
-    const a = b.dataset.action,
-      prev = page,
-      old = menu;
-    if (
-      !snap &&
-      document.startViewTransition &&
-      !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-      /^(go:|sheet:|close|back|setup|pref|continue|dish:|view:|guide|next|previous|replace:|remove|assign:|cooked|tab:|revise)/.test(
-        a,
-      )
-    ) {
-      document.startViewTransition(() => act(a));
-      return;
-    }
-    act(a);
-    if (prev === page && old === menu) {
-      const b2 = [...root.querySelectorAll("[data-action]")].find((el) => el.dataset.action === a);
-      if (b2 && !filter) b2.focus({ preventScroll: true });
-    }
+    perform(b.dataset.action, b);
   }
 };
 // A visible button gives keyboard and pointer users the same swap action as a swipe.
