@@ -1654,6 +1654,51 @@ html[data-capture] *:after {
   font-weight: 400;
   letter-spacing: 0.02em;
 }
+
+/* Preferences summary */
+.prefs .card {
+  padding-block: 4px;
+}
+.prefRow {
+  width: 100%;
+  min-height: 60px;
+  padding: 14px 0;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  text-align: start;
+  border-radius: 0;
+}
+.prefRow + .prefRow {
+  border-top: 1px solid var(--line2);
+}
+.prefRow b,
+.prefRow small {
+  display: block;
+  overflow-wrap: anywhere;
+}
+.prefRow small {
+  margin-top: 4px;
+}
+.prefEdit {
+  flex: none;
+  font-weight: 600;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.prefs .foot {
+  display: flex;
+  gap: 10px;
+}
+.prefs .foot .primary {
+  flex: 1;
+}
+.prefCancel {
+  padding: 0 20px;
+  border-radius: 999px;
+  background: var(--card);
+}
 </style>
   <div id="root"></div>
   <script>
@@ -2870,7 +2915,9 @@ let s = E.migrate(!preview && read()),
   scrollTarget = "",
   listOffset = 0,
   timer,
-  edit = null;
+  edit = null,
+  prefsMode = false,
+  prefsFrom = "profile";
 const money = (n) => "$" + (n / 100).toFixed(2),
   esc = (t) =>
     String(t)
@@ -3018,11 +3065,33 @@ function setup() {
     false,
     false,
   ][i];
-  return `<div class="setup ${i === 3 ? "nutritionSetup" : ""}"><aside>${photo([4, 2, 0, 1, 6, 3, 5][i], "cover")}${label("Meal planner")}<h2>${i ? summary() : "Shopping & meal assistant"}</h2>${i === 3 ? prepSummary() : ""}</aside><section><div class="progress"><small>Step ${i + 1} of 7</small>${steps.map((x, j) => `<i class="${j <= i ? "filled" : ""}"></i>`).join("")}</div>${title(h, n)}${inner}<div class="foot">${primary("continue", i === 6 ? "Create my plan" : "Continue " + icon("next", 17), off)}</div></section></div>`;
+  return `<div class="setup ${i === 3 ? "nutritionSetup" : ""}"><aside>${photo([4, 2, 0, 1, 6, 3, 5][i], "cover")}${label("Meal planner")}<h2>${i ? summary() : "Shopping & meal assistant"}</h2>${i === 3 ? prepSummary() : ""}</aside><section>${prefsMode ? "" : `<div class="progress"><small>Step ${i + 1} of 7</small>${steps.map((x, j) => `<i class="${j <= i ? "filled" : ""}"></i>`).join("")}</div>`}${title(h, n)}${inner}<div class="foot">${primary("continue", prefsMode ? "Done" : i === 6 ? "Create my plan" : "Continue " + icon("next", 17), off)}</div></section></div>`;
 }
 function loading() {
   let i = phases.indexOf(page);
   return `<section class="narrow center load">${photo(6, "loader")}${label("Your sample week")}${title("Planning meal")}<div class="card">${["Matching your preferences", "Estimating costs for " + s.store, "Checking the $" + s.budget + " budget", "Building your grocery list"].map((t, j) => `<div class="row ${i === j ? "current" : ""}">${t}${i > j ? icon("check") : i === j ? '<i class="pulse"></i>' : ""}</div>`).join("")}</div></section>`;
+}
+const prefsReady = () => s.store && s.days.length && s.cookDays.length && s.equipment.length;
+function prefsView() {
+  const list = (xs, none) => (xs.length ? xs.map(esc).join(", ") : none);
+  const dayList = (xs) => list([...xs].sort((a, b) => a - b).map((d) => days[d].slice(0, 3)), "None. Choose at least one day");
+  const targets = E.active(s).map((x) => x.label + " " + unitValue(s.targets[x.key], x.unit));
+  const row = (name, step, ...lines) =>
+    button(
+      "pref:" + step,
+      `<span class="grow"><b>${name}</b>${lines.map((x) => `<small>${x}</small>`).join("")}</span><span class="prefEdit">Edit</span>`,
+      "prefRow",
+      'aria-label="Edit ' + name.toLowerCase() + '"',
+    );
+  return `<div class="narrow prefs">${heading("Your preferences", "Meal planner")}<p>Tap anything you want to change. The rest stays as it is.</p><div class="card">${[
+    row("Store", "store", esc(s.store) || "None. Choose a store"),
+    row("Budget and people", "budget", "$" + s.budget + " a week · " + s.people + (s.people === 1 ? " person" : " people"), "Kid friendly meals: " + (s.kids ? "On" : "Off")),
+    row("Week at home", "days", "Eat at home: " + dayList(s.days), "Cook: " + dayList(s.cookDays)),
+    row("Meals and nutrition", "goals", s.mealsPerDay + (s.mealsPerDay === 1 ? " meal" : " meals") + " a day", "Daily targets: " + list(targets, "None"), "Meal preferences: " + list(s.goals, "None")),
+    row("Kitchen", "kitchen", list(s.equipment, "None. Choose at least one appliance")),
+    row("Dietary needs", "diet", "Diet: " + esc(s.diet), "Restrictions: " + list(s.rules, "None"), "Allergens to exclude: " + list(s.allergies, "None")),
+    row("Foods to skip", "dislikes", list(s.dislikes, "None")),
+  ].join("")}</div><div class="foot">${button("prefsCancel", "Cancel", "prefCancel")}${primary("prefsDone", "Save changes", !prefsReady())}</div></div>`;
 }
 const heading = (t, sub, action = "") =>
   `<div class="row heading"><div>${label(sub)}${title(t)}</div>${action}</div>`;
@@ -3346,6 +3415,7 @@ function storeDraft(screen) {
   } catch {}
 }
 function buildWeek() {
+  prefsMode = false;
   edit ??= structuredClone(s);
   E.generate(s);
   day = planDays()[0] ?? 0;
@@ -3357,6 +3427,11 @@ function buildWeek() {
   edit = null;
   storeDraft(null);
   go("try");
+}
+function closePrefs() {
+  prefsMode = false;
+  edit = null;
+  go(prefsFrom);
 }
 function go(to) {
   page = to;
@@ -3380,11 +3455,13 @@ function render() {
     special =
       wizard ||
       busy ||
-      ["try", "recipe", "guide", "none", "review", "manual", "notes"].includes(page);
+      ["try", "recipe", "guide", "none", "review", "manual", "notes", "prefs"].includes(page);
   const main = wizard
     ? setup()
     : busy
       ? loading()
+      : page === "prefs"
+        ? prefsView()
       : page === "try"
         ? empty(
             E.active(s).length && !E.hits(s) ? "Your plan misses a target" : "Your week is ready",
@@ -3415,7 +3492,7 @@ function render() {
                         : page === "notes"
                           ? noteWeek()
                           : browse();
-  root.innerHTML = `<div class="shell ${special ? "special" : ""}" ${menu ? "inert" : ""}><header>${special ? round("back", "back", "Back") : ""}${logo}${special ? "" : nav()}${round("sheet:appearance", "theme", "Appearance")}</header><main>${main}</main></div>${menu ? sheet() : ""}`;
+  root.innerHTML = `<div class="shell ${special ? "special" : ""}" ${menu ? "inert" : ""}><header>${special ? round("back", "back", "Back") : ""}${logo}${special ? "" : nav()}</header><main>${main}</main></div>${menu ? sheet() : ""}`;
   if (page === "dislikes") {
     refreshFoods();
     loadFoods();
@@ -3577,13 +3654,34 @@ function act(a) {
     case "setup":
       invalidTargets = {};
       edit = structuredClone(s);
-      go("store");
+      prefsMode = true;
+      prefsFrom = page;
+      go("prefs");
+      break;
+    case "pref":
+      go(k);
+      break;
+    case "prefsDone":
+      // An unchanged save keeps the current plan, swaps and cooked meals.
+      if (JSON.stringify(s) === JSON.stringify(edit)) closePrefs();
+      else go("matching");
+      break;
+    case "prefsCancel":
+      s = edit;
+      closePrefs();
       break;
     case "continue":
-      go(steps[steps.indexOf(page) + 1] || "matching");
+      go(prefsMode ? "prefs" : steps[steps.indexOf(page) + 1] || "matching");
       break;
     case "back":
-      if (page === "manual") go("none");
+      if (page === "prefs") {
+        s = edit;
+        closePrefs();
+      } else if (prefsMode) {
+        invalidTargets = {};
+        go("prefs");
+      }
+      else if (page === "manual") go("none");
       else if (
         (page === "none" || page === "review" || page === "notes") &&
         (!edit || !Object.keys(edit.plan).length)
@@ -3744,7 +3842,7 @@ root.onclick = (e) => {
       !snap &&
       document.startViewTransition &&
       !matchMedia("(prefers-reduced-motion: reduce)").matches &&
-      /^(go:|sheet:|close|back|setup|continue|dish:|view:|guide|next|previous|replace:|remove|assign:|cooked|tab:|revise)/.test(
+      /^(go:|sheet:|close|back|setup|pref|continue|dish:|view:|guide|next|previous|replace:|remove|assign:|cooked|tab:|revise)/.test(
         a,
       )
     ) {
